@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100e23">
+<title>Wordfall Arcade</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #100e23; --panel: #1a1732; --border: #363052;
+  --text: #f8f5ff; --muted: #b1a7cd; --mint: #72f6c8;
+  --yellow: #ffe477; --purple: #c0a6ff; --pink: #ff8fb6;
+  --mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: radial-gradient(ellipse at 50% 0%, #262043 0%, transparent 58%), var(--bg);
+  color: var(--text); font: 16px/1.5 system-ui, sans-serif; min-height: 100vh;
+}
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; }
+[hidden] { display: none !important; }
+.shell { width: min(1120px, calc(100% - 48px)); margin: auto; }
+.topbar { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); }
+.brand { font-weight: 850; display: flex; align-items: center; gap: 11px; letter-spacing: -.025em; }
+.brand-mark { display: grid; place-items: center; width: 34px; height: 34px; background: var(--mint); border-radius: 9px; color: #13112a; font-size: 23px; line-height: 1; }
+.best { font: 700 12px var(--mono); color: var(--muted); display: flex; align-items: center; gap: 9px; }
+.best b { color: var(--yellow); font-size: 16px; }
+.intro { padding: 32px 0 24px; display: flex; align-items: end; justify-content: space-between; gap: 20px; }
+.eyebrow, .label { text-transform: uppercase; letter-spacing: .13em; font: 750 11px/1.35 var(--mono); }
+.eyebrow { color: var(--mint); letter-spacing: .16em; margin: 0 0 8px; }
+h1 { margin: 0; font-size: clamp(38px, 6.9vw, 75px); font-weight: 950; line-height: .96; letter-spacing: -.078em; }
+h1 span { color: var(--purple); }
+.intro p:last-child { margin: 12px 0 0; color: var(--muted); }
+.game { display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: 18px; padding-bottom: 32px; }
+.console, .card { border: 1px solid var(--border); border-radius: 17px; background: var(--panel); }
+.console { overflow: hidden; }
+.hud { display: grid; grid-template-columns: repeat(4, 1fr) auto; align-items: center; min-height: 70px; padding: 10px 15px; }
+.stat { padding: 0 12px; border-right: 1px solid var(--border); min-width: 0; }
+.stat:first-child { padding-left: 2px; }
+.stat:nth-child(4) { border-right: 0; }
+.label { display: block; color: var(--muted); margin-bottom: 4px; }
+.value { font: 800 clamp(16px, 2.4vw, 22px)/1.1 var(--mono); }
+#score { color: var(--mint); }
+#streak { color: var(--yellow); }
+#hearts { color: var(--pink); font: 800 clamp(12px, 2.3vw, 21px)/1.1 system-ui, sans-serif; letter-spacing: .05em; white-space: nowrap; }
+.play-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+#fullscreen, #pause { color: var(--text); background: #292443; border: 1px solid #494165; border-radius: 8px; font: 750 12px var(--mono); padding: 9px 10px; }
+#pause:disabled { opacity: .45; cursor: default; }
+.arena {
+  height: clamp(350px, 52vh, 485px); position: relative; isolation: isolate; overflow: hidden;
+  border-block: 1px solid var(--border);
+  background: radial-gradient(ellipse at 50% 100%, #34215b 0%, #17132e 55%, #0e1023 100%);
+}
+.sky, .word-layer, .overlay { position: absolute; inset: 0; }
+.sky, .word-layer { pointer-events: none; }
+.star { position: absolute; border-radius: 50%; background: var(--star); opacity: var(--alpha); box-shadow: 0 0 7px var(--star); }
+.planet { position: absolute; right: 11%; top: 19%; width: 106px; aspect-ratio: 1; border-radius: 50%; transform: rotate(-23deg); background: repeating-linear-gradient(0deg, #ac86ff24 0 6px, transparent 6px 15px), radial-gradient(circle at 55% 15%, #a17ded, #4b337b 55%, #22183e 82%); opacity: .55; }
+.planet::after { content: ""; position: absolute; inset: 34% -29%; border: 5px double #d5bbff; border-radius: 50%; box-shadow: 0 0 11px #ab7bff; }
+.grid { position: absolute; left: -30%; width: 160%; bottom: -44%; height: 79%; transform: perspective(150px) rotateX(48deg); transform-origin: center top; background-image: linear-gradient(#c195ff38 1px, transparent 1px), linear-gradient(90deg, #c195ff38 1px, transparent 1px); background-size: 35px 20px; mask-image: linear-gradient(transparent, black 57%); }
+.ground { position: absolute; bottom: 25px; width: 100%; height: 22px; border-top: 1px dashed #ff8fb6ad; background: linear-gradient(#ff8fb61c, transparent); }
+.ground span { position: absolute; right: 13px; top: 5px; color: #ff9ab9; font: 700 9px var(--mono); letter-spacing: .12em; }
+.word { position: absolute; top: 0; left: clamp(calc(var(--width) / 2 + 8px), var(--lane), calc(100% - var(--width) / 2 - 8px)); translate: -50% 0; padding: 5px 12px; border: 1px solid var(--color, #b795ff); border-radius: 8px; color: var(--text); background: #211b3b; box-shadow: 0 3px 0 var(--color, #b795ff), 0 0 16px #b795ff22; font: 800 clamp(14px, 2.5vw, 18px)/1.25 var(--mono); white-space: nowrap; }
+.word em { color: var(--mint); font-style: normal; }
+.word.active { border-color: var(--mint); box-shadow: 0 3px 0 var(--mint), 0 0 22px #72f6c852; }
+.word.demo { opacity: .6; transform: rotate(var(--tilt)); }
+.pop { position: absolute; translate: -50% 0; color: var(--mint); font: 900 19px var(--mono); text-shadow: 0 0 13px #72f6c866; animation: pop .64s ease-out forwards; }
+@keyframes pop { to { transform: translateY(-37px) scale(1.12); opacity: 0; } }
+.overlay { display: grid; place-items: center; padding: 17px; }
+.overlay-card { text-align: center; width: min(100%, 340px); padding: 19px 20px 23px; border: 1px solid #625381; border-radius: 17px; background: #17142df2; box-shadow: 0 12px 35px #0807178c, 0 0 34px #b995ff16; }
+.mascot { display: block; margin: 0 auto 10px; width: 66px; height: 54px; image-rendering: pixelated; filter: drop-shadow(0 0 11px #72f6c85c); }
+.overlay h2 { margin: 0; font-size: clamp(23px, 5vw, 32px); line-height: 1.1; letter-spacing: -.05em; }
+.overlay p { color: var(--muted); font-size: 14px; margin: 9px auto 16px; max-width: 250px; }
+.primary { border: 0; border-radius: 8px; padding: 10px 18px; background: var(--mint); color: #10251d; font-weight: 900; box-shadow: 0 4px 0 #388c72; min-width: 145px; }
+.primary:hover { background: #9bffdc; }
+.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 #388c72; }
+.typebar { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; padding: 11px 14px 10px; }
+.prompt { color: var(--mint); font: 800 21px var(--mono); }
+#typing { width: 100%; min-width: 0; border: 1px solid #4a4169; border-radius: 8px; background: #110f24; color: var(--text); font: 700 16px var(--mono); padding: 10px 11px; }
+#typing.invalid { border-color: var(--pink); color: #ffd1e2; }
+#typing:disabled { opacity: .66; }
+#feedback { grid-column: 2; color: var(--muted); font-size: 11px; min-height: 17px; }
+#feedback.error { color: #ffb1cb; }
+.rail { display: grid; gap: 13px; align-content: start; }
+.card { padding: 15px; }
+.card h2 { font-size: 16px; letter-spacing: -.025em; margin: 0 0 10px; }
+.modes { display: grid; gap: 6px; }
+.mode { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 8px; text-align: left; border: 1px solid #3c355b; background: #211c3a; color: var(--text); padding: 8px; border-radius: 8px; font-size: 13px; font-weight: 800; }
+.mode[aria-pressed="true"] { border-color: var(--mint); background: #203934; }
+.mode:disabled { cursor: default; }
+.mode:disabled:not([aria-pressed="true"]) { opacity: .55; }
+.dot { display: block; width: 8px; height: 8px; border-radius: 2px; background: var(--dot); box-shadow: 0 0 9px var(--dot); }
+.mode small { font: 600 10px var(--mono); color: var(--muted); }
+.helps { list-style: none; display: grid; gap: 9px; margin: 0; padding: 0; color: var(--muted); font-size: 13px; }
+.helps li { display: grid; grid-template-columns: 19px 1fr; gap: 7px; align-items: start; }
+.helps strong { color: var(--text); }
+.help-icon { color: var(--mint); font: 800 15px/1.4 var(--mono); }
+.progress { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.progress div { padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: #151229; }
+.progress .label { letter-spacing: .045em; }
+.progress b { font: 800 19px var(--mono); color: var(--purple); }
+.progress b small { font-size: 10px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 800px) {
+  .shell { width: min(620px, calc(100% - 28px)); }
+  .game { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rail { display: contents; }
+  .settings { grid-column: 1 / -1; grid-row: 1; }
+  .console { grid-column: 1 / -1; grid-row: 2; }
+  .modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mode { grid-template-columns: 9px 1fr; }
+  .mode small { grid-column: 2; }
+  .topbar { min-height: 56px; }
+  .intro { padding: 23px 0 17px; }
+}
+@media (max-width: 430px) {
+  .shell { width: calc(100% - 20px); }
+  .hud { padding-inline: 8px; min-height: 62px; }
+  .stat { padding-inline: 5px; }
+  .hud .label { font-size: 9px; letter-spacing: .07em; }
+  #pause { padding: 7px 6px; font-size: 11px; }
+  .arena { height: 330px; }
+  .card { padding: 11px; }
+  .rail { gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop { animation: none; }
+  *, *::before, *::after { scroll-behavior: auto !important; }
+}
+
+#game-shell.expanded { position: fixed; inset: 0; z-index: 99; width: 100%; max-width: none; height: 100%; overflow: auto; padding: 10px clamp(10px, 2vw, 28px); background: var(--bg); }
+.expanded .topbar, .expanded .intro { display: none; }
+.expanded .arena { height: max(220px, calc(100dvh - 180px)); }
+@media (max-width: 800px) {
+  .expanded .arena { height: max(200px, calc(100dvh - 295px)); }
+  .play-controls { flex-direction: column; }
+  #fullscreen, #pause { font-size: 11px; padding: 5px 7px; }
+}
+</style>
+</head>
+<body>
+<div class="shell" id="game-shell">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span> Wordfall Arcade</div>
+    <div class="best"><span aria-hidden="true">✦</span> BEST SCORE <b id="best">0</b></div>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <p class="eyebrow">Keyboard arcade</p>
+        <h1 id="title">WORD<span>FALL</span></h1>
+        <p>Catch falling words with your keyboard.</p>
+      </div>
+    </section>
+    <div class="game">
+      <section class="console" aria-label="Typing game">
+        <div class="hud">
+          <div class="stat"><span class="label">Score</span><b class="value" id="score">0</b></div>
+          <div class="stat"><span class="label">Streak</span><b class="value" id="streak">0</b></div>
+          <div class="stat"><span class="label">Level</span><b class="value" id="level">1</b></div>
+          <div class="stat"><span class="label">Lives</span><b id="hearts" aria-label="5 lives">♥♥♥♥♥</b></div>
+          <div class="play-controls"><button id="fullscreen" type="button" aria-pressed="false">⛶ Fullscreen</button>
+          <button id="pause" type="button" title="Pause or resume with Escape" disabled>Ⅱ Pause</button></div>
+        </div>
+        <div class="arena" id="arena">
+          <div class="sky" id="sky" aria-hidden="true"><div class="planet"></div><div class="grid"></div><div class="ground"><span>MISSED WORD LINE</span></div></div>
+          <div class="word-layer" id="words"></div>
+          <div class="overlay" id="overlay">
+            <div class="overlay-card">
+              <canvas class="mascot" id="mascot" width="11" height="9" aria-hidden="true"></canvas>
+              <h2 id="overlay-title">Ready, space cadet?</h2>
+              <p id="overlay-text">Type a falling word to catch it before it reaches the pink line.</p>
+              <button class="primary" id="action" type="button">Start game →</button>
+            </div>
+          </div>
+        </div>
+        <div class="typebar">
+          <label class="prompt" for="typing"><span aria-hidden="true">›_</span><span class="sr-only">Type a falling word</span></label>
+          <input id="typing" type="text" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="feedback" placeholder="Type a falling word…" disabled>
+          <span id="feedback" role="status">Words score automatically when you finish typing.</span>
+        </div>
+      </section>
+      <aside class="rail" aria-label="Game settings and stats">
+        <section class="card settings">
+          <h2>Difficulty</h2>
+          <div class="modes" role="group" aria-label="Difficulty">
+            <button type="button" class="mode" data-mode="chill" aria-pressed="true"><i class="dot" style="--dot:var(--mint)" aria-hidden="true"></i>Chill<small>Slow</small></button>
+            <button type="button" class="mode" data-mode="arcade" aria-pressed="false"><i class="dot" style="--dot:var(--yellow)" aria-hidden="true"></i>Arcade<small>Medium</small></button>
+            <button type="button" class="mode" data-mode="turbo" aria-pressed="false"><i class="dot" style="--dot:var(--pink)" aria-hidden="true"></i>Turbo<small>Fast</small></button>
+          </div>
+        </section>
+        <section class="card">
+          <h2>How to play</h2>
+          <ul class="helps">
+            <li><span class="help-icon" aria-hidden="true">⌨</span><span><strong>Type any falling word.</strong> The letters you get right light up.</span></li>
+            <li><span class="help-icon" aria-hidden="true">✦</span><span><strong>Build a streak</strong> for bonus points.</span></li>
+            <li><span class="help-icon" aria-hidden="true">♥</span><span><strong>You have five lives.</strong> Each missed word costs one.</span></li>
+          </ul>
+        </section>
+        <section class="card">
+          <h2>This round</h2>
+          <div class="progress">
+            <div><span class="label">Caught</span><b id="caught">0</b></div>
+            <div><span class="label">Accuracy</span><b id="accuracy">—</b></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+<script>
+"use strict";
+
+const byId = (id) => document.getElementById(id);
+const arena = byId("arena");
+const layer = byId("words");
+const overlay = byId("overlay");
+const action = byId("action");
+const pauseButton = byId("pause");
+const input = byId("typing");
+const feedback = byId("feedback");
+const modeButtons = Array.from(document.querySelectorAll(".mode"));
+const colors = ["#b795ff", "#ffe477", "#76dfff", "#ff8fb6", "#72f6c8"];
+const banks = [
+  "ant bat bee bun cab can cat clay coat cup dart dew dog duck fan fern fig fish flag fox frog glow harp hat hawk ink jam jet key kite lake leaf lime lion moon moss nest note owl pear pen pink plum pond rain reed ring rock rose sail seed ship silk sky snow soap sock star swan teal tent tide toad trek twig wave wind wing wolf yak yarn",
+  "acorn amber apple atlas beach blaze bloom brave brick brush bunny cabin camel cello charm chess cloud cocoa comet coral crane creek crown daisy dance delta dream drift eagle feather flint flute frost fruit ghost glass grape grove happy honey ivory jelly jewel kayak koala lemon light lotus lucky maple medal melon minty music night ocean olive orbit otter panda peach pearl petal piano pilot pixel plumage pulse puzzle quartz quest quill radar raven reef rhyme river robin robot rocket salsa sandy scarf scout shell solar sonic spark spice splash storm sugar sunny swift sword tiger toast torch trail tulip vapor violet whale wheat zebra",
+  "adventure asteroid balloon blossom brilliant butterfly cactus canyon captain carousel castle chameleon cheetah cinnamon compass constellation crystal dolphin dragonfly eclipse emerald evergreen festival firefly flamingo galaxy garden glacier glitter gravity hammock harmony horizon imagine jigsaw journey jungle lantern lavender lightning magnet marble meadow meteor midnight mountain nebula nectar oasis octopus orbiting orchid origami panther parachute pebble penguin phoenix planet platform prism rainbow redwood rhythm sapphire satellite scarlet seahorse shadow shimmer silver skyline snowflake sparrow starlight telescope thunder topaz tornado treasure triangle tropical turtle velvet waterfall woodland"
+].map((list) => list.split(" "));
+const modes = {
+  chill: { speed: 28, interval: 2.65, bank: 0 },
+  arcade: { speed: 42, interval: 2.15, bank: 1 },
+  turbo: { speed: 57, interval: 1.65, bank: 2 }
+};
+
+let mode = "chill";
+let state = "ready";
+let active = [];
+let previousWord = "";
+let selected = null;
+let score = 0, streak = 0, lives = 5, level = 1, caught = 0;
+let totalLetters = 0, correctLetters = 0, previousInput = "";
+let frame = 0, lastFrame = 0, nextWord = 0;
+let best = 0;
+try { best = Number(localStorage.getItem("wordfall.best")) || 0; } catch {}
+byId("best").textContent = best.toLocaleString();
+
+function drawSky() {
+  let seed = 421;
+  const next = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let index = 0; index < 89; index++) {
+    const star = document.createElement("i");
+    star.className = "star";
+    star.style.left = (next() * 100) + "%";
+    star.style.top = (next() * 82) + "%";
+    const size = next() > .89 ? 3 : 1.5;
+    star.style.width = star.style.height = size + "px";
+    star.style.setProperty("--alpha", .23 + next() * .65);
+    star.style.setProperty("--star", colors[index % colors.length]);
+    byId("sky").append(star);
+  }
+  const context = byId("mascot").getContext("2d");
+  if (!context) return;
+  const pixels = [
+    ".....a.....", ".....b.....", "..aaaaaaa..",
+    ".aabbaaaba.", "aaaadaadaaa", "aabaaaaabaa",
+    ".aaaaaaaaa.", "..aa...aa..", ".aa.....aa."
+  ];
+  const palette = { a: "#72f6c8", b: "#cfffe9", d: "#1c2e39" };
+  pixels.forEach((row, y) => Array.from(row).forEach((pixel, x) => {
+    if (pixel === ".") return;
+    context.fillStyle = palette[pixel];
+    context.fillRect(x, y, 1, 1);
+  }));
+}
+
+function drawStats() {
+  byId("score").textContent = score.toLocaleString();
+  byId("streak").textContent = streak;
+  byId("level").textContent = level;
+  const hearts = byId("hearts");
+  hearts.textContent = "♥".repeat(lives) + "♡".repeat(5 - lives);
+  hearts.setAttribute("aria-label", lives + (lives === 1 ? " life" : " lives"));
+  byId("caught").textContent = caught;
+  byId("accuracy").textContent = totalLetters ? Math.round(correctLetters / totalLetters * 100) + "%" : "—";
+}
+
+function setFeedback(message, error = false) {
+  if (feedback.textContent !== message) feedback.textContent = message;
+  feedback.classList.toggle("error", error);
+  input.classList.toggle("invalid", error);
+}
+
+function clearTyping(message) {
+  input.value = previousInput = "";
+  if (selected) highlight(selected, 0);
+  selected = null;
+  setFeedback(message);
+}
+
+function makeWord(word, lane, color) {
+  const element = document.createElement("span");
+  element.className = "word";
+  element.textContent = word;
+  element.style.setProperty("--lane", lane + "%");
+  element.style.setProperty("--color", color);
+  layer.append(element);
+  element.style.setProperty("--width", element.offsetWidth + "px");
+  return element;
+}
+
+function showDemo() {
+  const samples = [
+    ["orbit", 16, 17, -7], ["comet", 82, 32, 7],
+    ["pixel", 22, 72, 6], ["rocket", 79, 77, -6]
+  ];
+  for (const [index, [word, lane, top, tilt]] of samples.entries()) {
+    const element = makeWord(word, lane, colors[index]);
+    element.classList.add("demo");
+    element.style.top = top + "%";
+    element.style.setProperty("--tilt", tilt + "deg");
+    element.setAttribute("aria-hidden", "true");
+  }
+}
+
+function spawnWord(y = -35) {
+  const difficulty = modes[mode];
+  const bank = Math.min(2, difficulty.bank + Math.floor((level - 1) / 3));
+  const usable = banks[bank].filter((word) => word !== previousWord && !active.some((item) => item.word.startsWith(word) || word.startsWith(item.word)));
+  if (!usable.length) return;
+  const word = usable[Math.floor(Math.random() * usable.length)];
+  const element = makeWord(word, 50, colors[Math.floor(Math.random() * colors.length)]);
+  const width = element.offsetWidth;
+  const fieldWidth = arena.clientWidth;
+  const free = [16, 38, 62, 84].filter((lane) => {
+    const center = Math.max(width / 2 + 8, Math.min(fieldWidth * lane / 100, fieldWidth - width / 2 - 8));
+    return active.every((item) => {
+      if (Math.abs(item.y - y) > 42) return true;
+      return Math.abs(item.element.offsetLeft - center) > (width + item.element.offsetWidth) / 2 + 8;
+    });
+  });
+  if (!free.length) {
+    element.remove();
+    return;
+  }
+  const lane = free[Math.floor(Math.random() * free.length)];
+  element.style.setProperty("--lane", lane + "%");
+  element.style.transform = "translateY(" + y + "px)";
+  active.push({ word, y, height: element.offsetHeight, element });
+  previousWord = word;
+}
+
+function highlight(item, prefixLength) {
+  item.element.classList.toggle("active", prefixLength > 0);
+  if (!prefixLength) {
+    item.element.textContent = item.word;
+    return;
+  }
+  const done = document.createElement("em");
+  done.textContent = item.word.slice(0, prefixLength);
+  item.element.replaceChildren(done, item.word.slice(prefixLength));
+}
+
+function removeWord(item) {
+  active = active.filter((other) => other !== item);
+  item.element.remove();
+}
+
+function showOverlay(title, message, button) {
+  byId("overlay-title").textContent = title;
+  byId("overlay-text").textContent = message;
+  action.textContent = button;
+  overlay.hidden = false;
+  action.focus({ preventScroll: true });
+}
+
+function startGame() {
+  active = [];
+  previousWord = "";
+  layer.replaceChildren();
+  score = streak = caught = totalLetters = correctLetters = 0;
+  lives = 5;
+  level = 1;
+  nextWord = 1.5;
+  clearTyping("Type any falling word.");
+  drawStats();
+  spawnWord(24);
+  pauseButton.disabled = false;
+  run();
+}
+
+function run() {
+  state = "playing";
+  overlay.hidden = true;
+  pauseButton.textContent = "Ⅱ Pause";
+  input.disabled = false;
+  input.focus({ preventScroll: true });
+  lastFrame = 0;
+  frame = requestAnimationFrame(tick);
+}
+
+function pause() {
+  state = "paused";
+  cancelAnimationFrame(frame);
+  input.disabled = true;
+  pauseButton.textContent = "▶ Resume";
+  showOverlay("Game paused", "Take a breath. Your words will wait.", "Resume game →");
+}
+
+function endGame() {
+  state = "finished";
+  cancelAnimationFrame(frame);
+  input.disabled = true;
+  pauseButton.disabled = true;
+  active = [];
+  layer.replaceChildren();
+  for (const button of modeButtons) button.disabled = false;
+  clearTyping("Choose a difficulty for your next round.");
+  const noun = caught === 1 ? "word" : "words";
+  showOverlay("Round complete!", "You caught " + caught + " " + noun + " and scored " + score.toLocaleString() + " points.", "Play again →");
+}
+
+function tick(time) {
+  if (state !== "playing") return;
+  const delta = lastFrame ? Math.min(.05, (time - lastFrame) / 1000) : 0;
+  lastFrame = time;
+  const difficulty = modes[mode];
+  const speed = difficulty.speed + Math.min(56, (level - 1) * 6);
+  const floor = arena.clientHeight - 47;
+  for (const item of active) {
+    item.y += speed * delta;
+    if (item.y + item.height < floor) {
+      item.element.style.transform = "translateY(" + item.y + "px)";
+      continue;
+    }
+    if (selected === item) clearTyping("That word reached the line. Try another one.");
+    removeWord(item);
+    lives--;
+    streak = 0;
+    drawStats();
+    if (!lives) {
+      endGame();
+      return;
+    }
+  }
+  nextWord -= delta;
+  if (nextWord <= 0) {
+    spawnWord();
+    nextWord = Math.max(.9, difficulty.interval - (level - 1) * .11);
+  }
+  frame = requestAnimationFrame(tick);
+}
+
+function catchWord(item) {
+  caught++;
+  streak++;
+  const points = item.word.length * 10 + Math.min(50, Math.max(0, streak - 2) * 5);
+  score += points;
+  level = 1 + Math.floor(caught / 8);
+  if (score > best) {
+    best = score;
+    byId("best").textContent = best.toLocaleString();
+    try { localStorage.setItem("wordfall.best", best); } catch {}
+  }
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const pop = document.createElement("span");
+    pop.className = "pop";
+    pop.setAttribute("aria-hidden", "true");
+    pop.textContent = "+" + points;
+    pop.style.left = (item.element.offsetLeft) + "px";
+    pop.style.top = Math.max(0, item.y - 10) + "px";
+    pop.addEventListener("animationend", () => pop.remove(), { once: true });
+    layer.append(pop);
+  }
+  clearTyping(item.word + " caught! +" + points + " points.");
+  removeWord(item);
+  if (!active.length) nextWord = Math.min(nextWord, .32);
+}
+
+function checkInput(event) {
+  if (state !== "playing" || event.isComposing) return;
+  const value = input.value.toLowerCase().replace(/[^a-z]/g, "");
+  input.value = value;
+  let start = 0;
+  while (start < previousInput.length && value[start] === previousInput[start]) start++;
+  if (!event.inputType?.startsWith("delete")) {
+    for (let index = start; index < value.length; index++) {
+      totalLetters++;
+      if (active.some((item) => item.word.startsWith(value.slice(0, index + 1)))) correctLetters++;
+    }
+  }
+  previousInput = value;
+  const candidates = value ? active.filter((item) => item.word.startsWith(value)) : [];
+  const match = candidates.includes(selected) ? selected : candidates.reduce((lowest, item) => !lowest || item.y > lowest.y ? item : lowest, null);
+  if (selected && selected !== match) highlight(selected, 0);
+  selected = match;
+  if (match) highlight(match, value.length);
+  if (match && value === match.word) {
+    catchWord(match);
+  } else if (value && !match) {
+    setFeedback("No matching word. Press Backspace to fix it.", true);
+  } else {
+    setFeedback("Type any falling word.");
+  }
+  drawStats();
+}
+
+for (const button of modeButtons) {
+  button.addEventListener("click", () => {
+    const previousInterval = modes[mode].interval;
+    mode = button.dataset.mode;
+    nextWord *= modes[mode].interval / previousInterval;
+    if (state === "playing") input.focus({ preventScroll: true });
+    for (const option of modeButtons) option.setAttribute("aria-pressed", String(option === button));
+  });
+}
+const shell = byId("game-shell");
+const fullscreenButton = byId("fullscreen");
+let expanded = false;
+function updateFullscreen(on) {
+  expanded = on;
+  shell.classList.toggle("expanded", on);
+  fullscreenButton.setAttribute("aria-pressed", String(on));
+  fullscreenButton.textContent = on ? "⛶ Exit fullscreen" : "⛶ Fullscreen";
+  if (state === "playing") input.focus({ preventScroll: true });
+}
+fullscreenButton.addEventListener("click", async () => {
+  if (document.fullscreenElement === shell) {
+    await document.exitFullscreen();
+  } else if (expanded) {
+    updateFullscreen(false);
+  } else {
+    try {
+      await shell.requestFullscreen();
+    } catch {
+      updateFullscreen(true);
+    }
+  }
+});
+document.addEventListener("fullscreenchange", () => updateFullscreen(document.fullscreenElement === shell));
+action.addEventListener("click", () => state === "paused" ? run() : startGame());
+pauseButton.addEventListener("click", () => state === "playing" ? pause() : run());
+input.addEventListener("input", checkInput);
+input.addEventListener("compositionend", checkInput);
+input.addEventListener("beforeinput", (event) => {
+  if (event.inputType === "insertFromPaste" || event.inputType === "insertFromDrop") event.preventDefault();
+});
+input.addEventListener("paste", (event) => event.preventDefault());
+arena.addEventListener("pointerdown", () => {
+  if (state === "playing") input.focus({ preventScroll: true });
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.repeat) return;
+  if (expanded && !document.fullscreenElement) {
+    updateFullscreen(false);
+    return;
+  }
+  if (state === "playing") pause();
+  else if (state === "paused") run();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && state === "playing") pause();
+});
+new ResizeObserver(() => {
+  for (const element of layer.querySelectorAll(".word")) {
+    element.style.setProperty("--width", element.offsetWidth + "px");
+  }
+}).observe(arena);
+drawSky();
+showDemo();
+</script>
+</body>
+</html>
